@@ -58,6 +58,7 @@ input,select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(
   <summary>翻訳エンジンの設定</summary>
   <label for="eng">エンジン</label>
   <select id="eng">
+    <option value="claude">Claude（高精度・APIキー必要）</option>
     <option value="gemini">Gemini（高精度・APIキー必要）</option>
     <option value="openai">OpenAI互換API（DeepSeek等・APIキー必要）</option>
     <option value="mymemory">MyMemory（キー不要・精度は低め）</option>
@@ -72,7 +73,7 @@ input,select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(
   <label for="rate">読み上げ速度</label>
   <select id="rate"><option value="0.9">ゆっくり</option><option value="1" selected>普通</option><option value="1.2">速め</option><option value="1.4">とても速く</option></select>
   <label><input id="duplex" type="checkbox" style="width:auto;min-height:auto"> 読み上げ中もマイクを止めない（イヤホン使用時向け）</label>
-  <p class="hint">Geminiのキーは Google AI Studio で無料で作れます。中国国内からはGoogleのサービスにVPNが必要です。DeepSeekは中国国内からそのまま使えます（URL: https://api.deepseek.com/chat/completions、モデル: deepseek-chat）。</p>
+  <p class="hint">Claudeのキーは console.anthropic.com で作れます（前払いのクレジットが必要）。モデルを claude-sonnet-5-5 にするとより高精度ですが、少し遅くなります。Geminiのキーは Google AI Studio で無料で作れます。中国国内からはGoogleのサービスにVPNが必要です。DeepSeekは中国国内からそのまま使えます（URL: https://api.deepseek.com/chat/completions、モデル: deepseek-chat）。</p>
 </details>
 
 <h2 style="font-size:18px">通訳ログ</h2>
@@ -83,7 +84,7 @@ input,select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(
 {
 const $=i=>document.getElementById(i);
 const st=$('st'),zhEl=$('zh'),jaEl=$('ja'),mic=$('mic'),list=$('list');
-const DEF={gemini:{model:'gemini-2.5-flash',url:''},openai:{model:'deepseek-chat',url:'https://api.deepseek.com/chat/completions'},mymemory:{model:'',url:''}};
+const DEF={claude:{model:'claude-haiku-5-5',url:''},gemini:{model:'gemini-2.5-flash',url:''},openai:{model:'deepseek-chat',url:'https://api.deepseek.com/chat/completions'},mymemory:{model:'',url:''}};
 const store={get(k,d){try{return localStorage.getItem('lt_'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('lt_'+k,v)}catch{}}};
 
 // 設定の読み込み
@@ -147,6 +148,11 @@ async function translate(zh){
     const j=await r.json();if(!j.responseData)throw new Error('応答なし');return j.responseData.translatedText.trim();
   }
   if(!key)throw new Error('設定でAPIキーを入力してください');
+  if(e==='claude'){
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model,max_tokens:1024,temperature:0.2,messages:[{role:'user',content:prompt(zh)}]})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);
+    return (j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('').trim();
+  }
   if(e==='gemini'){
     const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt(zh)}]}],generationConfig:{temperature:0.2,thinkingConfig:{thinkingBudget:0}}})});
     const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);
